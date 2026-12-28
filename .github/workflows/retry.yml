@@ -1,0 +1,45 @@
+name: Retry Build Trio when no runner
+on:
+  workflow_run:
+    workflows: ["4. Build Trio"]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  retry:
+    runs-on: ubuntu-26.04
+    # 5 attempts in total (the first run plus 4 retries)
+    if: >
+      github.event.workflow_run.conclusion != 'success' &&
+      github.event.workflow_run.run_attempt < 5
+    env:
+      # GH_PAT, not github.token, so that the re-run triggers this workflow again
+      GH_TOKEN: ${{ secrets.GH_PAT }}
+      REPO: ${{ github.repository }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+    steps:
+      - name: Check whether Build never got a runner
+        id: check
+        run: |
+          set -euo pipefail
+          # A Build job that did not succeed and ran no steps
+          job_id=$(gh api "repos/$REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs" \
+            --jq '.jobs[] | select(.name == "Build" and (.conclusion == "failure" or .conclusion == "cancelled") and (.steps | length) == 0) | .id')
+          if [ -z "$job_id" ]; then
+            echo "Build ran, or was not the problem. Not retrying."
+            exit 0
+          fi
+          messages=$(gh api "repos/$REPO/check-runs/$job_id/annotations" --jq '.[].message')
+          echo "$messages"
+          # Only retry runner shortages, not runs you cancelled yourself
+          if grep -qiE 'not acquired|internal server error' <<< "$messages"; then
+            echo "retry=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Wait, then re-run failed jobs
+        if: steps.check.outputs.retry == 'true'
+        run: |
+          sleep 1800
+          gh run rerun "$RUN_ID" --failed --repo "$REPO"

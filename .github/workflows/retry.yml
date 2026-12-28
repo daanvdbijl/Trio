@@ -41,5 +41,5 @@ jobs:
       - name: Wait, then re-run failed jobs
         if: steps.check.outputs.retry == 'true'
         run: |
-          sleep 1800
+          sleep 300
           gh run rerun "$RUN_ID" --failed --repo "$REPO"

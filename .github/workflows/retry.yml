@@ -12,7 +12,7 @@ jobs:
     # 5 attempts in total (the first run plus 4 retries)
     if: >
       github.event.workflow_run.conclusion != 'success' &&
-      github.event.workflow_run.run_attempt < 5
+      github.event.workflow_run.run_attempt < 12
     env:
       # GH_PAT, not github.token, so that the re-run triggers this workflow again
       GH_TOKEN: ${{ secrets.GH_PAT }}

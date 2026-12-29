@@ -319,6 +319,10 @@ jobs:
           echo 'SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) DEV_BRANCH_WARNING_DISABLED' >> ConfigOverride.xcconfig
           echo "::warning::Development branch warning disabled for this build."
 
+      # Install project dependencies
+      - name: Install Project Dependencies
+        run: bundle install
+
       # Patch Fastlane Match to not print tables
       - name: Patch Match Tables
         run: |
@@ -329,10 +333,6 @@ jobs:
             echo "table_printer.rb not found"
             exit 1
           fi
-
-      # Install project dependencies
-      - name: Install Project Dependencies
-        run: bundle install
 
       # Sync the GitHub runner clock with the Windows time server (workaround as suggested in https://github.com/actions/runner/issues/2996)
       - name: Sync clock

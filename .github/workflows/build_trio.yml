@@ -248,9 +248,26 @@ jobs:
         (vars.SCHEDULED_BUILD != 'false' && needs.check_status.outputs.IS_SECOND_IN_MONTH == 'true') ||
         (vars.SCHEDULED_SYNC != 'false' && needs.check_status.outputs.NEW_COMMITS == 'true' )
     steps:
-      - name: Select Xcode version
-        run: "sudo xcode-select --switch /Applications/Xcode_27.3.app/Contents/Developer"
-      
+      #- name: Select Xcode version
+      #  run: "sudo xcode-select --switch /Applications/Xcode_27.3.app/Contents/Developer"
+      - name: Select available Xcode
+        run: |
+          set -euo pipefail
+          developer_dir=$(
+            for app in /Applications/Xcode*.app; do
+              [ -d "$app/Contents/Developer" ] || continue
+              version=$(DEVELOPER_DIR="$app/Contents/Developer" xcodebuild -version 2>/dev/null |
+                awk '/^Xcode / {print $2; exit}')
+              [ -n "$version" ] && printf '%s\t%s\n' "$version" "$app/Contents/Developer"
+            done | sort -V | tail -n 1 | cut -f2-
+          )
+          if [ -z "$developer_dir" ]; then
+            echo "No valid Xcode installation found"
+            exit 1
+          fi
+          echo "Selecting $developer_dir"
+          sudo xcode-select --switch "$developer_dir"
+          xcodebuild -version
       - name: Checkout Repo for building
         uses: actions/checkout@v5
         with:
